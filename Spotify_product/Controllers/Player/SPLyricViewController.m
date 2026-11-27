@@ -282,10 +282,14 @@
     cell.lyricLabel.text = line.text;
     if (!self.lyricModel.isSynced) {
         cell.lyricLabel.textColor = [UIColor whiteColor];
-    } else if (self.activeLineIndex != NSNotFound && indexPath.row <= self.activeLineIndex) {
+        cell.lyricLabel.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightBold];
+    } else if (self.activeLineIndex != NSNotFound && indexPath.row == self.activeLineIndex) {
+        // 只渲染当前唱到的这一句，过去的行与未唱的行统一恢复原色
         cell.lyricLabel.textColor = [UIColor whiteColor];
+        cell.lyricLabel.font = [UIFont systemFontOfSize:26.0 weight:UIFontWeightBold];
     } else {
-        cell.lyricLabel.textColor = [UIColor colorWithWhite:0.0 alpha:0.55];
+        cell.lyricLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
+        cell.lyricLabel.font = [UIFont systemFontOfSize:21.0 weight:UIFontWeightBold];
     }
     return cell;
 }

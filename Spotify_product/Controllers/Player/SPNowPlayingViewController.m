@@ -42,11 +42,9 @@
 @property (nonatomic, strong) UIButton *repeatButton;
 @property (nonatomic, strong) UILabel *audioQualityBadge;
 
-// 歌词预览卡片
+// 歌词预览卡片（5 行展示 + 底部白色胶囊「显示歌词」按钮）
 @property (nonatomic, strong) UIView *lyricCardView;
-@property (nonatomic, strong) UILabel *lyricPreviewPrevLabel;
-@property (nonatomic, strong) UILabel *lyricPreviewCurrentLabel;
-@property (nonatomic, strong) UILabel *lyricPreviewNextLabel;
+@property (nonatomic, copy) NSArray<UILabel *> *lyricPreviewLabels;
 @property (nonatomic, strong, nullable) SPLyricModel *currentLyric;
 
 // 关于艺人卡片
@@ -233,9 +231,9 @@
     [queueBtn addTarget:self action:@selector(handleOpenQueue) forControlEvents:UIControlEventTouchUpInside];
     [self.contentView addSubview:queueBtn];
 
-    // 7. 歌词预览卡片（向下滚动可见）
+    // 7. 歌词预览卡片（对照真机截图：顶部「歌词预览」+ 5 行歌词 + 底部白色胶囊「显示歌词」）
     self.lyricCardView = [[UIView alloc] init];
-    self.lyricCardView.layer.cornerRadius = 14.0;
+    self.lyricCardView.layer.cornerRadius = 16.0;
     self.lyricCardView.clipsToBounds = YES;
     [self.contentView addSubview:self.lyricCardView];
 
@@ -245,34 +243,36 @@
     lyricHeader.textColor = [UIColor whiteColor];
     [self.lyricCardView addSubview:lyricHeader];
 
+    UIStackView *lyricLinesStack = [[UIStackView alloc] init];
+    lyricLinesStack.axis = UILayoutConstraintAxisVertical;
+    lyricLinesStack.spacing = 14.0;
+    [self.lyricCardView addSubview:lyricLinesStack];
+
+    NSMutableArray<UILabel *> *previewLabels = [NSMutableArray array];
+    for (NSInteger i = 0; i < 5; i++) {
+        UILabel *lbl = [[UILabel alloc] init];
+        lbl.numberOfLines = 2;
+        lbl.font = (i == 1)
+            ? [UIFont systemFontOfSize:23.0 weight:UIFontWeightBold]
+            : [UIFont systemFontOfSize:17.5 weight:UIFontWeightBold];
+        lbl.textColor = (i == 1)
+            ? [UIColor whiteColor]
+            : [UIColor colorWithWhite:1.0 alpha:(i == 4 ? 0.30 : 0.62)];
+        [lyricLinesStack addArrangedSubview:lbl];
+        [previewLabels addObject:lbl];
+    }
+    self.lyricPreviewLabels = [previewLabels copy];
+    self.lyricPreviewLabels[1].text = @"正在加载歌词...";
+
     UIButton *expandLyricBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    expandLyricBtn.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.28];
+    expandLyricBtn.backgroundColor = [UIColor whiteColor];
     [expandLyricBtn setTitle:@"显示歌词" forState:UIControlStateNormal];
-    [expandLyricBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    expandLyricBtn.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightBold];
-    expandLyricBtn.layer.cornerRadius = 14.0;
-    expandLyricBtn.contentEdgeInsets = UIEdgeInsetsMake(0, 14.0, 0, 14.0);
+    [expandLyricBtn setTitleColor:[UIColor blackColor] forState:UIControlStateNormal];
+    expandLyricBtn.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightBold];
+    expandLyricBtn.layer.cornerRadius = 18.0;
+    expandLyricBtn.contentEdgeInsets = UIEdgeInsetsMake(0, 18.0, 0, 18.0);
     [expandLyricBtn addTarget:self action:@selector(handleOpenFullLyrics) forControlEvents:UIControlEventTouchUpInside];
     [self.lyricCardView addSubview:expandLyricBtn];
-
-    self.lyricPreviewPrevLabel = [[UILabel alloc] init];
-    self.lyricPreviewPrevLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
-    self.lyricPreviewPrevLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.55];
-    self.lyricPreviewPrevLabel.numberOfLines = 2;
-    [self.lyricCardView addSubview:self.lyricPreviewPrevLabel];
-
-    self.lyricPreviewCurrentLabel = [[UILabel alloc] init];
-    self.lyricPreviewCurrentLabel.font = [UIFont systemFontOfSize:22.0 weight:UIFontWeightBold];
-    self.lyricPreviewCurrentLabel.textColor = [UIColor whiteColor];
-    self.lyricPreviewCurrentLabel.numberOfLines = 2;
-    self.lyricPreviewCurrentLabel.text = @"正在加载歌词...";
-    [self.lyricCardView addSubview:self.lyricPreviewCurrentLabel];
-
-    self.lyricPreviewNextLabel = [[UILabel alloc] init];
-    self.lyricPreviewNextLabel.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightBold];
-    self.lyricPreviewNextLabel.textColor = [UIColor colorWithWhite:0.0 alpha:0.45];
-    self.lyricPreviewNextLabel.numberOfLines = 2;
-    [self.lyricCardView addSubview:self.lyricPreviewNextLabel];
 
     UITapGestureRecognizer *lyricTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleOpenFullLyrics)];
     [self.lyricCardView addGestureRecognizer:lyricTap];
@@ -419,31 +419,21 @@
     }];
 
     [lyricHeader mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.lyricCardView).offset(16.0);
-        make.left.equalTo(self.lyricCardView).offset(16.0);
+        make.top.equalTo(self.lyricCardView).offset(18.0);
+        make.left.equalTo(self.lyricCardView).offset(18.0);
+    }];
+
+    [lyricLinesStack mas_makeConstraints:^(MASConstraintMaker *make) {
+        make.top.equalTo(lyricHeader.mas_bottom).offset(20.0);
+        make.left.equalTo(self.lyricCardView).offset(18.0);
+        make.right.equalTo(self.lyricCardView).offset(-18.0);
     }];
 
     [expandLyricBtn mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.centerY.equalTo(lyricHeader);
-        make.right.equalTo(self.lyricCardView).offset(-16.0);
-        make.height.mas_equalTo(28.0);
-    }];
-
-    [self.lyricPreviewPrevLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(lyricHeader.mas_bottom).offset(14.0);
-        make.left.equalTo(self.lyricCardView).offset(16.0);
-        make.right.equalTo(self.lyricCardView).offset(-16.0);
-    }];
-
-    [self.lyricPreviewCurrentLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.lyricPreviewPrevLabel.mas_bottom).offset(8.0);
-        make.left.right.equalTo(self.lyricPreviewPrevLabel);
-    }];
-
-    [self.lyricPreviewNextLabel mas_makeConstraints:^(MASConstraintMaker *make) {
-        make.top.equalTo(self.lyricPreviewCurrentLabel.mas_bottom).offset(8.0);
-        make.left.right.equalTo(self.lyricPreviewPrevLabel);
-        make.bottom.equalTo(self.lyricCardView).offset(-20.0);
+        make.top.equalTo(lyricLinesStack.mas_bottom).offset(22.0);
+        make.left.equalTo(self.lyricCardView).offset(18.0);
+        make.height.mas_equalTo(36.0);
+        make.bottom.equalTo(self.lyricCardView).offset(-18.0);
     }];
 
     [artistCard mas_makeConstraints:^(MASConstraintMaker *make) {
@@ -584,9 +574,10 @@
 - (void)fetchLyricForCurrentSong {
     SPSongModel *song = [SPMusicPlayerManager sharedManager].currentSong;
     if (!song) return;
-    self.lyricPreviewPrevLabel.text = @"";
-    self.lyricPreviewCurrentLabel.text = @"正在加载歌词...";
-    self.lyricPreviewNextLabel.text = @"";
+    for (NSInteger i = 0; i < (NSInteger)self.lyricPreviewLabels.count; i++) {
+        self.lyricPreviewLabels[i].text = (i == 1) ? @"正在加载歌词..." : @"";
+        self.lyricPreviewLabels[i].hidden = (i != 1);
+    }
     __weak typeof(self) weakSelf = self;
     [[SPLyricService sharedService] fetchLyricForSong:song completion:^(SPLyricModel *lyric) {
         weakSelf.currentLyric = lyric;
@@ -596,16 +587,37 @@
 
 - (void)updateLyricPreviewForTime:(NSTimeInterval)time {
     if (!self.currentLyric || self.currentLyric.lines.count == 0) {
-        self.lyricPreviewPrevLabel.text = @"";
-        self.lyricPreviewCurrentLabel.text = @"暂无同步歌词";
-        self.lyricPreviewNextLabel.text = @"点击进入全屏歌词页";
+        for (NSInteger i = 0; i < (NSInteger)self.lyricPreviewLabels.count; i++) {
+            self.lyricPreviewLabels[i].text = (i == 1) ? @"暂无同步歌词" : @"";
+            self.lyricPreviewLabels[i].hidden = (i != 1);
+        }
         return;
     }
-    NSInteger idx = self.currentLyric.isSynced ? [self.currentLyric lineIndexForTime:time] : 0;
-    if (idx == NSNotFound) idx = 0;
-    self.lyricPreviewPrevLabel.text = (idx > 0) ? self.currentLyric.lines[idx - 1].text : @"";
-    self.lyricPreviewCurrentLabel.text = self.currentLyric.lines[idx].text;
-    self.lyricPreviewNextLabel.text = (idx + 1 < (NSInteger)self.currentLyric.lines.count) ? self.currentLyric.lines[idx + 1].text : @"";
+    NSInteger total = (NSInteger)self.currentLyric.lines.count;
+    NSInteger activeIdx = self.currentLyric.isSynced ? [self.currentLyric lineIndexForTime:time] : 0;
+    if (activeIdx == NSNotFound) activeIdx = 0;
+
+    // 5 行窗口：[activeIdx - 1, activeIdx, activeIdx + 1, activeIdx + 2, activeIdx + 3]
+    // 只有当前唱到的那一句高亮纯白+大字号，过去的行与后面的行均为原色（半透明淡白）
+    NSInteger startIdx = MAX(0, activeIdx - 1);
+    for (NSInteger slot = 0; slot < (NSInteger)self.lyricPreviewLabels.count; slot++) {
+        UILabel *lbl = self.lyricPreviewLabels[slot];
+        NSInteger lineIdx = startIdx + slot;
+        if (lineIdx < total) {
+            lbl.hidden = NO;
+            lbl.text = self.currentLyric.lines[lineIdx].text;
+            BOOL isCurrent = (lineIdx == activeIdx);
+            lbl.font = isCurrent
+                ? [UIFont systemFontOfSize:23.0 weight:UIFontWeightBold]
+                : [UIFont systemFontOfSize:17.5 weight:UIFontWeightBold];
+            lbl.textColor = isCurrent
+                ? [UIColor whiteColor]
+                : [UIColor colorWithWhite:1.0 alpha:(slot == 4 ? 0.30 : 0.62)];
+        } else {
+            lbl.hidden = YES;
+            lbl.text = @"";
+        }
+    }
 }
 
 #pragma mark - Actions
