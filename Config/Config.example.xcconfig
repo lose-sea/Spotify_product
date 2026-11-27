@@ -1,0 +1,10 @@
+// Config.example.xcconfig
+// 复制本文件为 Config.xcconfig（已被 .gitignore 忽略）并按需修改
+// 注意：在 xcconfig 文件中 "//" 会被当成注释，所以协议斜杠必须写成 http:/$()/
+
+// 本地网易云音乐 API 地址（模拟器直连 localhost；真机需改为 Mac 局域网 IP，如 http:/$()/192.168.1.10:3000）
+SP_NETEASE_BASE_URL = http:/$()/localhost:3000
+
+// 兜底公开接口地址（无需 API Key）
+SP_ITUNES_BASE_URL = https:/$()/itunes.apple.com
+SP_LRCLIB_BASE_URL = https:/$()/lrclib.net
