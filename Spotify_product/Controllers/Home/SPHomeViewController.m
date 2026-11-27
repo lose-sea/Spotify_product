@@ -18,6 +18,7 @@
 #import "SPMusicService.h"
 #import "SPSearchService.h"
 #import "SPMusicPlayerManager.h"
+#import "SPUserService.h"
 #import "SPMediaDetailViewController.h"
 #import "SPConstants.h"
 #import "SPToastView.h"
@@ -34,6 +35,7 @@ static NSString * const kHeaderKind     = @"SPHomeSectionHeaderView";
 
 @property (nonatomic, copy) NSString *username;
 @property (nonatomic, strong) UIView *topHeaderView;
+@property (nonatomic, strong) UIButton *avatarButton;
 @property (nonatomic, strong) UIScrollView *chipScrollView;
 @property (nonatomic, strong) UIStackView *chipStackView;
 
@@ -84,6 +86,14 @@ static NSString * const kHeaderKind     = @"SPHomeSectionHeaderView";
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.navigationController setNavigationBarHidden:YES animated:animated];
+    [self refreshAvatarInitial];
+}
+
+- (void)refreshAvatarInitial {
+    SPUserModel *u = [SPUserService sharedService].currentUser;
+    NSString *name = u.nickname.length > 0 ? u.nickname : (u.username.length > 0 ? u.username : self.username);
+    NSString *initial = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"L";
+    [self.avatarButton setTitle:initial forState:UIControlStateNormal];
 }
 
 #pragma mark - 并行拉取全部真实在线音乐数据与封面
@@ -321,14 +331,14 @@ static NSString * const kHeaderKind     = @"SPHomeSectionHeaderView";
     [self.view addSubview:self.topHeaderView];
 
     UIButton *avatarBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.avatarButton = avatarBtn;
     avatarBtn.backgroundColor = [UIColor colorWithRed:200.0 / 255.0 green:122.0 / 255.0 blue:77.0 / 255.0 alpha:1.0];
-    NSString *initial = self.username.length > 0 ? [[self.username substringToIndex:1] uppercaseString] : @"L";
-    [avatarBtn setTitle:initial forState:UIControlStateNormal];
     [avatarBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     avatarBtn.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightBold];
     avatarBtn.layer.cornerRadius = 17.0;
     [avatarBtn addTarget:self action:@selector(handleAvatarTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.topHeaderView addSubview:avatarBtn];
+    [self refreshAvatarInitial];
 
     self.chipScrollView = [[UIScrollView alloc] init];
     self.chipScrollView.showsHorizontalScrollIndicator = NO;

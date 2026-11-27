@@ -64,7 +64,28 @@
                 return;
             }
         }
-        if (completion) completion(@[], SPDataSourceTypeMock, error);
+        // 本地网易云未启动时，兜底 iTunes 精选合辑（保证首页快捷卡片与精选歌单均有真实高清封面）
+        [[SPNetworkManager sharedManager] GETAbsoluteURL:@"https://itunes.apple.com/search"
+                                              parameters:@{@"term": @"华语精选", @"entity": @"album", @"limit": @(limit > 0 ? limit : 14), @"country": @"us"}
+                                              completion:^(id  _Nullable itResp, NSError * _Nullable itErr) {
+            NSMutableArray<SPPlaylistModel *> *playlists = [NSMutableArray array];
+            if ([itResp isKindOfClass:[NSDictionary class]] && [itResp[@"results"] isKindOfClass:[NSArray class]]) {
+                for (NSDictionary *d in itResp[@"results"]) {
+                    NSString *cid = [d[@"collectionId"] respondsToSelector:@selector(stringValue)] ? [d[@"collectionId"] stringValue] : @"";
+                    NSString *name = [d[@"collectionName"] isKindOfClass:[NSString class]] ? d[@"collectionName"] : @"";
+                    NSString *art = [d[@"artworkUrl100"] isKindOfClass:[NSString class]] ? d[@"artworkUrl100"] : @"";
+                    if (cid.length == 0 || name.length == 0 || art.length == 0) continue;
+                    SPPlaylistModel *pl = [[SPPlaylistModel alloc] init];
+                    pl.playlistId = [NSString stringWithFormat:@"it_%@", cid];
+                    pl.name = name;
+                    pl.coverURL = art;
+                    pl.creatorName = [d[@"artistName"] isKindOfClass:[NSString class]] ? d[@"artistName"] : @"iTunes 精选";
+                    pl.songCount = [d[@"trackCount"] integerValue];
+                    [playlists addObject:pl];
+                }
+            }
+            if (completion) completion([playlists copy], SPDataSourceTypeITunes, playlists.count > 0 ? nil : (itErr ?: error));
+        }];
     }];
 }
 
@@ -121,7 +142,30 @@
                 return;
             }
         }
-        if (completion) completion(@[], SPDataSourceTypeMock, error);
+        // 本地网易云未启动时，兜底 iTunes 华语热门艺人（按艺人去重并取真实高清封面作为肖像）
+        [[SPNetworkManager sharedManager] GETAbsoluteURL:@"https://itunes.apple.com/search"
+                                              parameters:@{@"term": @"华语流行", @"entity": @"song", @"limit": @40, @"country": @"us"}
+                                              completion:^(id  _Nullable itResp, NSError * _Nullable itErr) {
+            NSMutableArray<SPArtistModel *> *artists = [NSMutableArray array];
+            NSMutableSet<NSString *> *seenNames = [NSMutableSet set];
+            NSInteger targetLimit = limit > 0 ? limit : 12;
+            if ([itResp isKindOfClass:[NSDictionary class]] && [itResp[@"results"] isKindOfClass:[NSArray class]]) {
+                for (NSDictionary *d in itResp[@"results"]) {
+                    NSString *name = [d[@"artistName"] isKindOfClass:[NSString class]] ? d[@"artistName"] : @"";
+                    NSString *aid = [d[@"artistId"] respondsToSelector:@selector(stringValue)] ? [d[@"artistId"] stringValue] : @"";
+                    NSString *art = [d[@"artworkUrl100"] isKindOfClass:[NSString class]] ? d[@"artworkUrl100"] : @"";
+                    if (name.length == 0 || aid.length == 0 || art.length == 0 || [seenNames containsObject:name]) continue;
+                    [seenNames addObject:name];
+                    SPArtistModel *ar = [[SPArtistModel alloc] init];
+                    ar.artistId = [NSString stringWithFormat:@"it_%@", aid];
+                    ar.name = name;
+                    ar.avatarURL = art;
+                    [artists addObject:ar];
+                    if ((NSInteger)artists.count >= targetLimit) break;
+                }
+            }
+            if (completion) completion([artists copy], SPDataSourceTypeITunes, artists.count > 0 ? nil : (itErr ?: error));
+        }];
     }];
 }
 
@@ -188,6 +232,24 @@
 
 - (void)fetchPlaylistDetailWithId:(NSString *)playlistId
                        completion:(void (^)(SPPlaylistModel * _Nullable, NSArray<SPSongModel *> *, NSError * _Nullable))completion {
+    if ([playlistId hasPrefix:@"it_"]) {
+        NSString *cid = [playlistId substringFromIndex:3];
+        [[SPNetworkManager sharedManager] GETAbsoluteURL:@"https://itunes.apple.com/lookup"
+                                              parameters:@{@"id": cid, @"entity": @"song", @"country": @"us"}
+                                              completion:^(id  _Nullable resp, NSError * _Nullable err) {
+            NSMutableArray<SPSongModel *> *songs = [NSMutableArray array];
+            if ([resp isKindOfClass:[NSDictionary class]] && [resp[@"results"] isKindOfClass:[NSArray class]]) {
+                for (NSDictionary *d in resp[@"results"]) {
+                    if ([d[@"wrapperType"] isEqualToString:@"track"]) {
+                        SPSongModel *s = [SPSongModel songFromITunesDict:d];
+                        if (s) [songs addObject:s];
+                    }
+                }
+            }
+            if (completion) completion(nil, [songs copy], err);
+        }];
+        return;
+    }
     NSString *numId = [playlistId hasPrefix:@"ne_"] ? [playlistId substringFromIndex:3] : playlistId;
     [[SPNetworkManager sharedManager] GETNetease:@"/playlist/detail"
                                       parameters:@{@"id": numId ?: @""}
@@ -213,6 +275,24 @@
 
 - (void)fetchAlbumDetailWithId:(NSString *)albumId
                     completion:(void (^)(SPAlbumModel * _Nullable, NSArray<SPSongModel *> *, NSError * _Nullable))completion {
+    if ([albumId hasPrefix:@"it_"]) {
+        NSString *cid = [albumId substringFromIndex:3];
+        [[SPNetworkManager sharedManager] GETAbsoluteURL:@"https://itunes.apple.com/lookup"
+                                              parameters:@{@"id": cid, @"entity": @"song", @"country": @"us"}
+                                              completion:^(id  _Nullable resp, NSError * _Nullable err) {
+            NSMutableArray<SPSongModel *> *songs = [NSMutableArray array];
+            if ([resp isKindOfClass:[NSDictionary class]] && [resp[@"results"] isKindOfClass:[NSArray class]]) {
+                for (NSDictionary *d in resp[@"results"]) {
+                    if ([d[@"wrapperType"] isEqualToString:@"track"]) {
+                        SPSongModel *s = [SPSongModel songFromITunesDict:d];
+                        if (s) [songs addObject:s];
+                    }
+                }
+            }
+            if (completion) completion(nil, [songs copy], err);
+        }];
+        return;
+    }
     NSString *numId = [albumId hasPrefix:@"ne_"] ? [albumId substringFromIndex:3] : albumId;
     [[SPNetworkManager sharedManager] GETNetease:@"/album"
                                       parameters:@{@"id": numId ?: @""}
@@ -238,6 +318,24 @@
 
 - (void)fetchArtistDetailWithId:(NSString *)artistId
                      completion:(void (^)(SPArtistModel * _Nullable, NSArray<SPSongModel *> *, NSError * _Nullable))completion {
+    if ([artistId hasPrefix:@"it_"]) {
+        NSString *aid = [artistId substringFromIndex:3];
+        [[SPNetworkManager sharedManager] GETAbsoluteURL:@"https://itunes.apple.com/lookup"
+                                              parameters:@{@"id": aid, @"entity": @"song", @"limit": @20, @"country": @"us"}
+                                              completion:^(id  _Nullable resp, NSError * _Nullable err) {
+            NSMutableArray<SPSongModel *> *songs = [NSMutableArray array];
+            if ([resp isKindOfClass:[NSDictionary class]] && [resp[@"results"] isKindOfClass:[NSArray class]]) {
+                for (NSDictionary *d in resp[@"results"]) {
+                    if ([d[@"wrapperType"] isEqualToString:@"track"]) {
+                        SPSongModel *s = [SPSongModel songFromITunesDict:d];
+                        if (s) [songs addObject:s];
+                    }
+                }
+            }
+            if (completion) completion(nil, [songs copy], err);
+        }];
+        return;
+    }
     NSString *numId = [artistId hasPrefix:@"ne_"] ? [artistId substringFromIndex:3] : artistId;
     [[SPNetworkManager sharedManager] GETNetease:@"/artists"
                                       parameters:@{@"id": numId ?: @""}

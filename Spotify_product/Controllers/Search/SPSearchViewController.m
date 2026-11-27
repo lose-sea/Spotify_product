@@ -36,6 +36,7 @@ static NSString * const kSongRowID      = @"SPSongRowCell";
 
 // 浏览态视图
 @property (nonatomic, strong) UIView *browseHeaderView;
+@property (nonatomic, strong) UIButton *avatarButton;
 @property (nonatomic, strong) UIControl *searchTriggerBar;
 @property (nonatomic, strong) UICollectionView *browseCollectionView;
 
@@ -90,6 +91,14 @@ static NSString * const kSongRowID      = @"SPSongRowCell";
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.navigationController setNavigationBarHidden:YES animated:animated];
+    [self refreshAvatarInitial];
+}
+
+- (void)refreshAvatarInitial {
+    SPUserModel *u = [SPUserService sharedService].currentUser;
+    NSString *name = u.nickname.length > 0 ? u.nickname : (u.username.length > 0 ? u.username : self.username);
+    NSString *initial = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"L";
+    [self.avatarButton setTitle:initial forState:UIControlStateNormal];
 }
 
 - (void)reloadResultsTable {
@@ -153,14 +162,14 @@ static NSString * const kSongRowID      = @"SPSongRowCell";
     [self.view addSubview:self.browseHeaderView];
 
     UIButton *avatarBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.avatarButton = avatarBtn;
     avatarBtn.backgroundColor = [UIColor colorWithRed:200.0 / 255.0 green:122.0 / 255.0 blue:77.0 / 255.0 alpha:1.0];
-    NSString *initial = self.username.length > 0 ? [[self.username substringToIndex:1] uppercaseString] : @"L";
-    [avatarBtn setTitle:initial forState:UIControlStateNormal];
     [avatarBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     avatarBtn.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightBold];
     avatarBtn.layer.cornerRadius = 17.0;
     [avatarBtn addTarget:self action:@selector(handleAvatarTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.browseHeaderView addSubview:avatarBtn];
+    [self refreshAvatarInitial];
 
     UILabel *titleLabel = [[UILabel alloc] init];
     titleLabel.text = @"搜索";

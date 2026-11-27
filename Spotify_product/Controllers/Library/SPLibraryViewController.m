@@ -65,6 +65,7 @@
 @interface SPLibraryViewController () <UITableViewDataSource, UITableViewDelegate>
 
 @property (nonatomic, copy) NSString *username;
+@property (nonatomic, strong) UIButton *avatarButton;
 @property (nonatomic, assign) NSInteger filterIndex; // 0=全部, 1=歌单, 2=艺人
 @property (nonatomic, copy) NSArray<UIButton *> *chipButtons;
 @property (nonatomic, strong) UITableView *tableView;
@@ -115,7 +116,15 @@
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self.navigationController setNavigationBarHidden:YES animated:animated];
+    [self refreshAvatarInitial];
     [self reloadLibraryData];
+}
+
+- (void)refreshAvatarInitial {
+    SPUserModel *u = [SPUserService sharedService].currentUser;
+    NSString *name = u.nickname.length > 0 ? u.nickname : (u.username.length > 0 ? u.username : self.username);
+    NSString *initial = name.length > 0 ? [[name substringToIndex:1] uppercaseString] : @"L";
+    [self.avatarButton setTitle:initial forState:UIControlStateNormal];
 }
 
 - (void)bindNotifications {
@@ -130,14 +139,14 @@
     [self.view addSubview:header];
 
     UIButton *avatarBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.avatarButton = avatarBtn;
     avatarBtn.backgroundColor = [UIColor colorWithRed:200.0/255.0 green:122.0/255.0 blue:77.0/255.0 alpha:1.0];
-    NSString *initial = self.username.length > 0 ? [[self.username substringToIndex:1] uppercaseString] : @"L";
-    [avatarBtn setTitle:initial forState:UIControlStateNormal];
     [avatarBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     avatarBtn.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightBold];
     avatarBtn.layer.cornerRadius = 17.0;
     [avatarBtn addTarget:self action:@selector(handleAvatarTapped) forControlEvents:UIControlEventTouchUpInside];
     [header addSubview:avatarBtn];
+    [self refreshAvatarInitial];
 
     UILabel *titleLabel = [[UILabel alloc] init];
     titleLabel.text = @"音乐库";

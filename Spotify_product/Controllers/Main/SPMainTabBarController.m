@@ -171,19 +171,22 @@ typedef NS_ENUM(NSUInteger, SPMainTabIndex) {
 
 - (void)setupChildViewControllers {
     __weak typeof(self) weakSelf = self;
+    NSString *activeName = [SPUserService sharedService].currentUser.nickname.length > 0
+        ? [SPUserService sharedService].currentUser.nickname
+        : ([SPUserService sharedService].currentUser.username ?: (self.username ?: @"lose_sea"));
 
     // Tab 0：首页
-    SPHomeViewController *homeVC = [[SPHomeViewController alloc] initWithUsername:self.username];
+    SPHomeViewController *homeVC = [[SPHomeViewController alloc] initWithUsername:activeName];
     homeVC.onTapAvatar = ^{ [weakSelf presentDrawerMenu]; };
     UINavigationController *homeNav = [[UINavigationController alloc] initWithRootViewController:homeVC];
 
     // Tab 1：搜索
-    SPSearchViewController *searchVC = [[SPSearchViewController alloc] initWithUsername:self.username];
+    SPSearchViewController *searchVC = [[SPSearchViewController alloc] initWithUsername:activeName];
     searchVC.onTapAvatar = ^{ [weakSelf presentDrawerMenu]; };
     UINavigationController *searchNav = [[UINavigationController alloc] initWithRootViewController:searchVC];
 
     // Tab 2：音乐库
-    SPLibraryViewController *libraryVC = [[SPLibraryViewController alloc] initWithUsername:self.username];
+    SPLibraryViewController *libraryVC = [[SPLibraryViewController alloc] initWithUsername:activeName];
     libraryVC.onTapAvatar = ^{ [weakSelf presentDrawerMenu]; };
     libraryVC.onTapCreatePlaylist = ^{ [weakSelf presentCreatePlaylistDialog]; };
     libraryVC.onTapDownloads = ^{
